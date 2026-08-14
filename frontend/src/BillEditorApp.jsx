@@ -10,6 +10,9 @@ const DEFAULT_FORM = {
   hsn_sac: "25232930",
   invoice_number: "SCT/2025-26/1224",
   eway_bill_number: "721610668584",
+  ack_number: "172619615636773",
+  ack_date: "2026-02-27",
+  gst_number: "07IPHPS7887R2Z8",
   cgst_rate: "9.00",
   sgst_rate: "9.00"
 };
@@ -41,13 +44,13 @@ const PRESETS = [
 const FORM_SECTIONS = [
   {
     title: "Party Details",
-    copy: "Update who this bill is going to, and the address will be reflected on both PDF pages.",
-    fields: ["customer_name", "customer_address"]
+    copy: "Update who this bill is going to, and the party details will be reflected on both PDF pages.",
+    fields: ["customer_name", "customer_address", "gst_number"]
   },
   {
     title: "Invoice Controls",
-    copy: "Bill date, invoice number, e-way bill number, and bag count control the main document identity.",
-    fields: ["invoice_date", "bags", "invoice_number", "eway_bill_number", "hsn_sac"]
+    copy: "Bill date, invoice number, e-way bill number, acknowledgement details, and bag count control the main document identity.",
+    fields: ["invoice_date", "bags", "invoice_number", "eway_bill_number", "ack_number", "ack_date", "hsn_sac"]
   },
   {
     title: "Pricing",
@@ -72,6 +75,9 @@ const FIELD_META = {
   hsn_sac: { label: "HSN / SAC", type: "text", placeholder: "25232930" },
   invoice_number: { label: "Invoice No.", type: "text", placeholder: "SCT/2025-26/1224" },
   eway_bill_number: { label: "e-Way Bill No.", type: "text", placeholder: "721610668584" },
+  ack_number: { label: "Ack No.", type: "text", placeholder: "172619615636773" },
+  ack_date: { label: "Ack Date", type: "date" },
+  gst_number: { label: "GST No.", type: "text", placeholder: "07IPHPS7887R2Z8" },
   cgst_rate: { label: "CGST %", type: "number", min: "0", step: "0.01" },
   sgst_rate: { label: "SGST %", type: "number", min: "0", step: "0.01" }
 };
@@ -296,8 +302,8 @@ export default function BillEditorApp() {
 
           <h1>Generate polished updated bills in seconds and keep the original layout intact.</h1>
           <p>
-            Change the date, name, address, bag quantity, tax, or rate and the app instantly rebuilds the bill from
-            your original invoice template <strong>{templateFile || "template PDF"}</strong>.
+            Change the date, acknowledgement details, GST number, name, address, bag quantity, tax, or rate and the app
+            instantly rebuilds the bill from your original invoice template <strong>{templateFile || "template PDF"}</strong>.
           </p>
 
           <div className="hero-note-strip">

@@ -31,16 +31,27 @@ class BillRequest(BaseModel):
     hsn_sac: str = Field(default="25232930", min_length=4, max_length=20)
     invoice_number: str = Field(default="SCT/2025-26/1224", min_length=4, max_length=40)
     eway_bill_number: str = Field(default="721610668584", min_length=6, max_length=24)
+    ack_number: str = Field(default="172619615636773", min_length=6, max_length=30)
+    ack_date: date = date(2026, 2, 27)
+    gst_number: str = Field(default="07IPHPS7887R2Z8", min_length=10, max_length=20)
     cgst_rate: Decimal = Field(default=Decimal("9.00"), ge=Decimal("0.00"), le=Decimal("100.00"))
     sgst_rate: Decimal = Field(default=Decimal("9.00"), ge=Decimal("0.00"), le=Decimal("100.00"))
 
-    @field_validator("customer_name", "customer_address", "product_description", "invoice_number", "eway_bill_number")
+    @field_validator("customer_name", "customer_address", "product_description", "invoice_number", "eway_bill_number", "ack_number")
     @classmethod
     def strip_text(cls, value: str) -> str:
         collapsed = re.sub(r"\s+", " ", value).strip()
         if not collapsed:
             raise ValueError("This field cannot be empty.")
         return collapsed
+
+    @field_validator("gst_number")
+    @classmethod
+    def normalize_gst_number(cls, value: str) -> str:
+        cleaned = re.sub(r"\s+", "", value).upper()
+        if not cleaned:
+            raise ValueError("GST number cannot be empty.")
+        return cleaned
 
     @field_validator("hsn_sac")
     @classmethod
@@ -364,6 +375,7 @@ def render_pdf(request: BillRequest) -> bytes:
         raise FileNotFoundError(f"Template PDF not found. Checked: {', '.join(str(path) for path in TEMPLATE_PDF_CANDIDATES)}")
 
     calculation = compute_bill(request)
+    formatted_ack_date = request.ack_date.strftime("%d-%b-%y")
     template = fitz.open(template_pdf)
     output = fitz.open()
     output.insert_pdf(template, from_page=0, to_page=1)
@@ -371,11 +383,15 @@ def render_pdf(request: BillRequest) -> bytes:
     invoice_page = output[0]
     eway_page = output[1]
 
+    draw_single_line(invoice_page, fitz.Rect(83, 120, 172, 132), f": {request.ack_number}", align=fitz.TEXT_ALIGN_LEFT, max_size=9.0)
+    draw_single_line(invoice_page, fitz.Rect(83, 132, 138, 144), f": {formatted_ack_date}", align=fitz.TEXT_ALIGN_LEFT, max_size=9.0)
     draw_single_line(invoice_page, fitz.Rect(275, 170, 328, 182), request.invoice_number, align=fitz.TEXT_ALIGN_LEFT)
     draw_single_line(invoice_page, fitz.Rect(338, 170, 388, 182), request.eway_bill_number, align=fitz.TEXT_ALIGN_LEFT)
     draw_single_line(invoice_page, fitz.Rect(390, 170, 438, 182), calculation.formatted_date, align=fitz.TEXT_ALIGN_LEFT)
     draw_customer_block(invoice_page, fitz.Rect(39, 241, 234, 277), request.customer_name, request.customer_address)
+    draw_single_line(invoice_page, fitz.Rect(116, 276, 216, 288), f": {request.gst_number}", align=fitz.TEXT_ALIGN_LEFT, max_size=9.8, min_size=7.2)
     draw_customer_block(invoice_page, fitz.Rect(39, 311, 234, 347), request.customer_name, request.customer_address)
+    draw_single_line(invoice_page, fitz.Rect(116, 346, 216, 358), f": {request.gst_number}", align=fitz.TEXT_ALIGN_LEFT, max_size=9.8, min_size=7.2)
     draw_single_line(invoice_page, fitz.Rect(52, 414, 196, 426), request.product_description, fontname="helv", max_size=9.6)
     draw_single_line(invoice_page, fitz.Rect(198, 414, 238, 426), request.hsn_sac, align=fitz.TEXT_ALIGN_RIGHT)
     draw_single_line(invoice_page, fitz.Rect(248, 414, 287, 426), calculation.quantity_label, align=fitz.TEXT_ALIGN_CENTER)
@@ -398,10 +414,13 @@ def render_pdf(request: BillRequest) -> bytes:
     draw_single_line(invoice_page, fitz.Rect(461, 643, 501, 654), calculation.tax_amount, align=fitz.TEXT_ALIGN_RIGHT, max_size=8.4)
     draw_single_line(invoice_page, fitz.Rect(130, 659, 500, 672), calculation.tax_amount_words, max_size=9.2, min_size=6.4)
 
+    draw_single_line(eway_page, fitz.Rect(77, 98, 166, 111), f": {request.ack_number}", align=fitz.TEXT_ALIGN_LEFT, max_size=9.0)
+    draw_single_line(eway_page, fitz.Rect(77, 110, 133, 123), f": {formatted_ack_date}", align=fitz.TEXT_ALIGN_LEFT, max_size=9.0)
     draw_single_line(eway_page, fitz.Rect(83, 65, 127, 76), calculation.formatted_date, align=fitz.TEXT_ALIGN_LEFT)
     draw_single_line(eway_page, fitz.Rect(141, 55, 217, 65), request.invoice_number, align=fitz.TEXT_ALIGN_LEFT, max_size=8.0, min_size=6.2)
     draw_single_line(eway_page, fitz.Rect(103, 180, 164, 190), request.eway_bill_number, align=fitz.TEXT_ALIGN_LEFT, max_size=8.0, min_size=6.2)
     draw_single_line(eway_page, fitz.Rect(286, 261, 360, 272), request.customer_name, fontname="helv", max_size=9.2)
+    draw_single_line(eway_page, fitz.Rect(320, 274, 406, 286), request.gst_number, align=fitz.TEXT_ALIGN_LEFT, max_size=9.0, min_size=6.6)
     draw_multiline(eway_page, fitz.Rect(286, 321, 518, 344), request.customer_address, fontname="helv", max_size=8.4, min_size=6.2, max_lines=2)
     draw_single_line(eway_page, fitz.Rect(365, 418, 383, 429), str(request.bags), align=fitz.TEXT_ALIGN_RIGHT, max_size=8.6)
     draw_single_line(eway_page, fitz.Rect(429, 418, 477, 429), calculation.taxable_amount, align=fitz.TEXT_ALIGN_RIGHT, max_size=8.6)
